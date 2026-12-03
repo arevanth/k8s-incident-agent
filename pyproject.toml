@@ -1,0 +1,10 @@
+[project]
+name = "k8s-incident-agent"
+version = "0.1.0"
+description = "Multi-agent Kubernetes incident responder (learning project)"
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.16.0",
+    "langfuse>=5.3.0",
+    "pyyaml>=6.0.4",
+]

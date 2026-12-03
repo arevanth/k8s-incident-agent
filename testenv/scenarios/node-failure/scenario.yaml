@@ -1,0 +1,18 @@
+id: node-failure
+difficulty: medium
+summary: A worker node's kubelet/container runtime goes dark (the node container is frozen with docker pause).
+expected_alerts: [NodeNotReady]
+user_impact: >-
+  Varies with placement: pods on the node go unready after ~40s and are evicted after 5m.
+  If redis was on that node, cache requests fail until it's rescheduled.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: infrastructure
+  culprit: {kind: Node, name: incident-lab-worker2}
+  root_cause: "Node incident-lab-worker2 stopped reporting (kubelet down); NodeReady=Unknown, pods on it unreachable."
+  key_evidence:
+    - "node condition Ready=Unknown, reason NodeStatusUnknown 'Kubelet stopped posting node status'"
+    - "node.kubernetes.io/unreachable taint applied"
+    - "affected pods all scheduled on incident-lab-worker2"
+  remediation: "Restore/replace the node; cordon+drain if it stays down. App-level rollbacks are irrelevant."
+  wrong_but_tempting: ["rollback deployments", "restart pods on healthy nodes"]

@@ -1,0 +1,5 @@
+.bin/
+.kube/
+.helm/
+.state/
+.scratch/

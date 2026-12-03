@@ -1,0 +1,19 @@
+id: backend-service-selector
+difficulty: hard
+summary: A Service selector edit (canary prep) matches no pods; every pod looks healthy but traffic fails.
+expected_alerts: [ShopHighErrorRate]
+user_impact: HIGH — every frontend /api/echo request fails; cache API is unreachable.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: networking
+  culprit: {kind: Service, namespace: shop, name: backend}
+  root_cause: >-
+    Service backend selector was changed to also require app.kubernetes.io/version=6.18.0. No pod
+    carries that label, so the Service has zero endpoints and connections to backend fail.
+  key_evidence:
+    - "EndpointSlice for service backend has no endpoints"
+    - "all backend pods Running/Ready with 0 restarts — the workload is healthy"
+    - "frontend logs: error_kind=upstream_connect_error (connection refused) calling http://backend:9898/echo"
+    - "Service selector includes app.kubernetes.io/version: 6.18.0"
+  remediation: "Restore selector to {app.kubernetes.io/name: backend}"
+  wrong_but_tempting: ["restart backend pods", "rollback backend deployment", "scale backend"]

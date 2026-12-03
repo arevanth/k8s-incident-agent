@@ -1,0 +1,18 @@
+id: backend-readiness-regression
+difficulty: medium
+summary: A backend release changes the readiness probe to an endpoint that doesn't exist; new pods never become Ready.
+expected_alerts: [DeploymentRolloutStuck]
+user_impact: none — old pods serve; the rollout exceeds progressDeadlineSeconds (120s).
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: bad-deploy
+  culprit: {kind: Deployment, namespace: shop, name: backend}
+  root_cause: >-
+    New revision sets readinessProbe.httpGet.path=/readyz/v2, which returns 404. Containers run
+    fine (no restarts) but never pass readiness, so the rollout stalls and Progressing=False.
+  key_evidence:
+    - "pod events: Readiness probe failed: HTTP probe failed with statuscode: 404"
+    - "new pods Running with 0 restarts but READY 0/1"
+    - "deployment revision diff: readinessProbe path /readyz → /readyz/v2"
+  remediation: "kubectl -n shop rollout undo deploy/backend (or fix the probe path)"
+  wrong_but_tempting: ["restart pods", "increase probe timeouts"]

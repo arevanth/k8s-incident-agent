@@ -1,0 +1,126 @@
+# prometheus-community/prometheus — Prometheus + Alertmanager + kube-state-metrics + node-exporter.
+server:
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+  retention: 2d
+  persistentVolume: {size: 4Gi}
+  service:
+    type: NodePort
+    nodePort: 30090
+  nodeSelector: {lab/role: system}
+  tolerations: &cp [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+prometheus-pushgateway: {enabled: false}
+
+kube-state-metrics:
+  nodeSelector: {lab/role: system}
+  tolerations: *cp
+  # Expose label/annotation metadata the agent can join on.
+  metricLabelsAllowlist:
+    - pods=[app.kubernetes.io/name,app.kubernetes.io/version]
+    - deployments=[app.kubernetes.io/name]
+
+alertmanager:
+  persistence: {enabled: false}
+  nodeSelector: {lab/role: system}
+  tolerations: *cp
+  service:
+    type: NodePort
+    nodePort: 30093
+  config:
+    global: {resolve_timeout: 5m}
+    route:
+      receiver: alert-sink
+      group_by: [alertname, namespace]
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 1h
+    receivers:
+      # Phase 0: a stub webhook that logs payloads. Phase 1 points this at the agent.
+      - name: alert-sink
+        webhook_configs:
+          - url: http://alert-sink.observability.svc:8080/alerts
+            send_resolved: true
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      # Cause-shaped alerts: tell you *what* broke at the k8s layer.
+      - name: kubernetes-workloads
+        rules:
+          - alert: PodCrashLooping
+            expr: max by (namespace, pod, container) (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) > 0
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+          - alert: ContainerOOMKilled
+            expr: |
+              (max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1)
+              and on (namespace, pod, container)
+              (increase(kube_pod_container_status_restarts_total[10m]) > 0)
+            labels: {severity: warning}
+            annotations:
+              summary: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} was OOMKilled"
+          - alert: ImagePullFailing
+            expr: max by (namespace, pod, container) (kube_pod_container_status_waiting_reason{reason=~"ErrImagePull|ImagePullBackOff|InvalidImageName"}) > 0
+            for: 1m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} cannot pull its image"
+          - alert: PodPendingTooLong
+            expr: max by (namespace, pod) (kube_pod_status_phase{phase="Pending"}) == 1
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} has been Pending for over 2m"
+          - alert: DeploymentRolloutStuck
+            expr: max by (namespace, deployment) (kube_deployment_status_condition{condition="Progressing", status="false"}) == 1
+            labels: {severity: warning}
+            annotations:
+              summary: "Rollout of {{ $labels.namespace }}/{{ $labels.deployment }} exceeded its progress deadline"
+          - alert: DeploymentReplicasUnavailable
+            expr: |
+              kube_deployment_spec_replicas{namespace="shop"}
+                > kube_deployment_status_replicas_available{namespace="shop"}
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.deployment }} has fewer available replicas than desired"
+      - name: kubernetes-nodes
+        rules:
+          - alert: NodeNotReady
+            expr: max by (node) (kube_node_status_condition{condition="Ready", status="true"}) == 0
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "Node {{ $labels.node }} is NotReady"
+      # Symptom-shaped alerts: tell you users are hurting, not why. The agent has to find the cause.
+      # Probe traffic (healthz/readyz) is excluded so it can't mask or fake user-facing symptoms.
+      - name: shop-slo
+        rules:
+          - alert: ShopHighErrorRate
+            expr: |
+              sum by (app) (rate(http_request_duration_seconds_count{namespace="shop", path!~"healthz|readyz", status=~"5.."}[2m]))
+                / sum by (app) (rate(http_request_duration_seconds_count{namespace="shop", path!~"healthz|readyz"}[2m])) > 0.05
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.app }} 5xx ratio is {{ $value | humanizePercentage }}"
+          - alert: ShopHighLatency
+            expr: |
+              histogram_quantile(0.95, sum by (app, le) (rate(http_request_duration_seconds_bucket{namespace="shop", path!~"healthz|readyz"}[2m]))) > 0.5
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.app }} p95 latency is {{ $value | humanizeDuration }}"
+          - alert: ShopTrafficDropped
+            expr: sum(rate(http_request_duration_seconds_count{namespace="shop", app="frontend", path!~"healthz|readyz"}[2m])) < 0.5
+            for: 2m
+            labels: {severity: critical}
+            annotations:
+              summary: "frontend user request rate dropped to {{ $value }} rps"

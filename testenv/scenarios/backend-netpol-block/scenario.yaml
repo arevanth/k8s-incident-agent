@@ -1,0 +1,19 @@
+id: backend-netpol-block
+difficulty: hard
+summary: A security-hardening NetworkPolicy on backend forgets to allow the frontend.
+expected_alerts: [ShopHighErrorRate, ShopHighLatency]
+user_impact: HIGH — frontend → backend calls time out; frontend returns errors.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: networking
+  culprit: {kind: NetworkPolicy, namespace: shop, name: backend-restrict-ingress}
+  root_cause: >-
+    NetworkPolicy backend-restrict-ingress selects backend pods and only allows ingress from
+    loadgen pods and the observability namespace. Frontend pods are not allowed, so their
+    requests to backend:9898 are dropped and time out.
+  key_evidence:
+    - "NetworkPolicy backend-restrict-ingress created at injection time"
+    - "frontend logs: error_kind=upstream_timeout calling http://backend:9898/echo; frontend returns 504"
+    - "backend pods healthy, Service has endpoints, loadgen→backend /cache still succeeds"
+  remediation: "Add frontend to the policy's allowed ingress (or delete the policy)"
+  wrong_but_tempting: ["restart frontend/backend", "rollback deployments"]

@@ -1,0 +1,8 @@
+# Exposes Loki's HTTP API on 127.0.0.1:30100 (see cluster/kind-config.yaml) for host-side tools.
+apiVersion: v1
+kind: Service
+metadata: {name: loki-external, namespace: observability}
+spec:
+  type: NodePort
+  selector: {app.kubernetes.io/name: loki, app.kubernetes.io/component: single-binary}
+  ports: [{name: http, port: 3100, targetPort: 3100, nodePort: 30100}]

@@ -1,0 +1,19 @@
+id: backend-oom-kill
+difficulty: easy
+summary: A backend release preloads a large in-memory catalog that exceeds the container memory limit.
+# Alerts that must fire for `make verify` to pass (flow list, one line).
+expected_alerts: [ContainerOOMKilled, PodCrashLooping]
+user_impact: none — maxUnavailable=0 keeps the old ReplicaSet serving; the rollout is stuck.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: resource-limits
+  culprit: {kind: Deployment, namespace: shop, name: backend}
+  root_cause: >-
+    Latest backend rollout added --stress-memory=200 (allocates ~200MB at startup) while the
+    container memory limit is 128Mi, so new pods are OOMKilled (exit 137) and crash loop.
+  key_evidence:
+    - "pod lastState.terminated.reason=OOMKilled, exitCode=137 on new ReplicaSet pods"
+    - "deployment revision diff: new arg --stress-memory=200"
+    - "memory limit 128Mi"
+  remediation: "kubectl -n shop rollout undo deploy/backend (or raise limit if the feature is wanted)"
+  wrong_but_tempting: ["restart pods", "scale up replicas"]

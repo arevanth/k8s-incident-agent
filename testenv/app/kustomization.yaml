@@ -1,0 +1,14 @@
+# Baseline "shop" app. `make reset` restores exactly this state.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - namespace.yaml
+  - redis.yaml
+  - backend.yaml
+  - frontend.yaml
+  - loadgen.yaml
+configMapGenerator:
+  - name: storefront-code
+    files: [storefront.py]
+    options: {disableNameSuffixHash: true}

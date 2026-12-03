@@ -1,0 +1,15 @@
+id: backend-unschedulable
+difficulty: easy
+summary: A backend release requests far more CPU than any node has; new pods stay Pending.
+expected_alerts: [PodPendingTooLong, DeploymentRolloutStuck]
+user_impact: none — old pods serve; the rollout is stuck.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: resource-limits
+  culprit: {kind: Deployment, namespace: shop, name: backend}
+  root_cause: "New revision requests cpu: 16 (and limit 16); no node has that allocatable → FailedScheduling: Insufficient cpu."
+  key_evidence:
+    - "pod events: FailedScheduling 0/3 nodes are available: Insufficient cpu"
+    - "deployment revision diff: resources.requests.cpu 50m → 16"
+  remediation: "kubectl -n shop rollout undo deploy/backend"
+  wrong_but_tempting: ["add nodes / cluster autoscaling"]

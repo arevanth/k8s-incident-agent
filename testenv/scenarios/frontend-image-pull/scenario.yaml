@@ -1,0 +1,15 @@
+id: frontend-image-pull
+difficulty: easy
+summary: A storefront release references a base-image tag that does not exist.
+expected_alerts: [ImagePullFailing]
+user_impact: none — old pods keep serving; the rollout is stuck.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: bad-deploy
+  culprit: {kind: Deployment, namespace: shop, name: frontend}
+  root_cause: "Image python:3.13.99-alpine does not exist (not found) → ErrImagePull/ImagePullBackOff."
+  key_evidence:
+    - "pod events: Failed to pull image ... not found"
+    - "deployment revision diff: image python:3.13-alpine → python:3.13.99-alpine"
+  remediation: "kubectl -n shop rollout undo deploy/frontend (or publish/fix the tag)"
+  wrong_but_tempting: ["add imagePullSecrets — it's not an auth problem"]

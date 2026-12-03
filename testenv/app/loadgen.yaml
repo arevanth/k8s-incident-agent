@@ -1,0 +1,33 @@
+# Steady synthetic traffic so metrics and logs show real symptoms during faults.
+# ~4 rps to frontend (page + echo fan-out to backend) and ~2 rps of cache ops on backend.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  labels: {app.kubernetes.io/name: loadgen, app.kubernetes.io/part-of: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: loadgen}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: loadgen, app.kubernetes.io/part-of: shop, app: loadgen}
+    spec:
+      nodeSelector: {lab/role: app}
+      containers:
+        - name: loadgen
+          image: busybox:1.37
+          command: [/bin/sh, -c]
+          args:
+            - |
+              until wget -q -T 2 -O /dev/null http://frontend:9898/readyz && wget -q -T 2 -O /dev/null http://backend:9898/readyz; do sleep 1; done
+              i=0
+              while true; do
+                i=$((i+1)); k="k$((i % 50))"
+                wget -q -T 6 -O /dev/null http://frontend:9898/ || echo "level=error target=frontend path=/ i=$i"
+                wget -q -T 6 -O /dev/null --post-data "order-$i" http://frontend:9898/api/echo || echo "level=error target=frontend path=/api/echo i=$i"
+                wget -q -T 6 -O /dev/null --post-data "v$i" http://backend:9898/cache/$k || echo "level=error target=backend path=/cache i=$i"
+                sleep 0.5
+              done
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}

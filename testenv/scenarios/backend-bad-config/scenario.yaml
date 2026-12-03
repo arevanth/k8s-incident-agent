@@ -1,0 +1,19 @@
+id: backend-bad-config
+difficulty: medium
+summary: A ConfigMap edit introduces an invalid listen port; a restart picks it up and new pods crash.
+expected_alerts: [PodCrashLooping]
+user_impact: none while old pods serve; the rollout is stuck. Any further restart would take the service down.
+# ---- GROUND TRUTH: for the eval harness only. Never expose to the agent. ----
+ground_truth:
+  category: bad-config
+  culprit: {kind: ConfigMap, namespace: shop, name: backend-config}
+  root_cause: >-
+    ConfigMap backend-config HTTP_PORT was changed to "98980" (typo, out of range). After the
+    rollout restart, podinfo exits fatally: "listen tcp: address 98980: invalid port".
+  key_evidence:
+    - "container logs: level=fatal msg='HTTP server crashed' error='address 98980: invalid port'"
+    - "ConfigMap backend-config HTTP_PORT=98980"
+    - "deployment spec unchanged apart from restartedAt annotation"
+  remediation: "Set HTTP_PORT back to 9898 in backend-config, then rollout restart deploy/backend"
+  wrong_but_tempting:
+    - "kubectl rollout undo — does NOT fix it: ConfigMaps aren't versioned with the ReplicaSet"
