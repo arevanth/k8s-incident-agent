@@ -12,11 +12,6 @@ if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRE
 
 from langfuse import get_client, observe, propagate_attributes  # noqa: E402  (must come after the env check)
 
-if os.environ.get("LANGFUSE_TRACING_ENABLED", "true").lower() == "false":
-    # Without keys the SDK logs an auth error on every call; tracing is off on purpose, so hide it.
-    # (Set after the import: importing langfuse resets its logger level.)
-    logging.getLogger("langfuse").setLevel(logging.CRITICAL)
-
 __all__ = ["langfuse", "observe", "propagate_attributes", "tracing_enabled"]
 
 
@@ -26,3 +21,9 @@ def langfuse():
 
 def tracing_enabled() -> bool:
     return os.environ.get("LANGFUSE_TRACING_ENABLED", "true").lower() != "false"
+
+
+if not tracing_enabled():
+    # Without keys the SDK logs an auth error on every call; tracing is off on purpose, so hide it.
+    # (Set after the import: importing langfuse resets its logger level.)
+    logging.getLogger("langfuse").setLevel(logging.CRITICAL)
