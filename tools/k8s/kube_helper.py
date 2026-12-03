@@ -47,3 +47,16 @@ POD_NAME_RE = re.compile(r"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$")
 
 def validate_pod_name(pod_name: str) -> bool:
     return bool(POD_NAME_RE.fullmatch(pod_name))
+
+
+def validate_node_name(node_name: str) -> bool:
+    # Node names follow the same DNS-subdomain rules as pod names.
+    return bool(POD_NAME_RE.fullmatch(node_name))
+
+
+# Container names (DNS label): lowercase letters, digits and '-', max 63 chars.
+CONTAINER_NAME_RE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
+
+
+def validate_container_name(container: str) -> bool:
+    return bool(CONTAINER_NAME_RE.fullmatch(container))
