@@ -70,6 +70,7 @@ def judge(report: str, ground_truth: dict) -> Grade:
 
 def judge_evaluator(input: str, output: str, expected_output: dict, metadata: dict | None = None) -> list[Evaluation]:
     """Langfuse experiment evaluator: one judge call, returned as 5 pass/fail scores plus a total."""
+    print(f"[{input}] Scoring", flush=True)
     grade = judge(report=output or "", ground_truth=expected_output)
     scores = [
         Evaluation(name=c, value=1.0 if getattr(grade, c).passed else 0.0,
@@ -77,5 +78,6 @@ def judge_evaluator(input: str, output: str, expected_output: dict, metadata: di
         for c in CRITERIA
     ]
     total = sum(getattr(grade, c).passed for c in CRITERIA)
+    print(f"[{input}] Score {total}/{len(CRITERIA)}", flush=True)
     scores.append(Evaluation(name="total", value=float(total), data_type="NUMERIC"))
     return scores

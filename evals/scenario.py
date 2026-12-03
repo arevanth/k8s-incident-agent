@@ -23,9 +23,13 @@ def run_scenario(action: str, scenario_id: str | None = None, timeout: int = 900
 def task(item: dict) -> str:
     """Langfuse experiment task: break the lab for one scenario, let the agent investigate, return its report."""
     sid = item["input"]
+    print(f"[{sid}] Running scenario", flush=True)
     run_scenario(action="inject", scenario_id=sid)
     try:
+        print(f"[{sid}] Sleeping {WAIT_SECONDS}s", flush=True)
         time.sleep(WAIT_SECONDS)
+        print(f"[{sid}] Investigating", flush=True)
         return investigate()
     finally:
+        print(f"[{sid}] Resetting the lab", flush=True)
         run_scenario(action="reset")

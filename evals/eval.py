@@ -51,6 +51,7 @@ def main() -> None:
         )
     finally:
         lf.flush()  # send any buffered traces before exiting
+    print("Done", flush=True)
 
 
 if __name__ == "__main__":
