@@ -1,19 +1,21 @@
-"""Running one scenario: inject the fault -> wait 120s -> agent investigates -> reset."""
+"""Running one scenario: inject the fault -> wait for its alerts to fire -> agent investigates -> reset."""
 import subprocess
-import time
 from pathlib import Path
 
 from step5_incident import investigate
 
 ROOT = Path(__file__).resolve().parent.parent  # project root (this file is in evals/)
-WAIT_SECONDS = 120  # time for the fault to develop and its alerts to fire
+ALERT_TIMEOUT = 420  # max seconds to wait for a scenario's expected alerts to fire
 SCENARIOS_DIR = ROOT / "testenv" / "scenarios"
 SCENARIO_SH = ROOT / "testenv" / "scripts" / "scenario.sh"
 
 
-def run_scenario(action: str, scenario_id: str | None = None, timeout: int = 900) -> None:
-    """Run testenv/scripts/scenario.sh, e.g. action="inject" with a scenario_id, or action="reset"; raise if it fails."""
+def run_scenario(action: str, scenario_id: str | None = None, alert_timeout: int | None = None,
+                 timeout: int = 900) -> None:
+    """Run testenv/scripts/scenario.sh: action="inject"/"verify" with a scenario_id, or action="reset"; raise if it fails."""
     command = [str(SCENARIO_SH), action] + ([scenario_id] if scenario_id else [])
+    if alert_timeout is not None:
+        command.append(str(alert_timeout))
     result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     if result.returncode != 0:
         tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-5:])
@@ -26,8 +28,10 @@ def task(item: dict) -> str:
     print(f"[{sid}] Running scenario", flush=True)
     run_scenario(action="inject", scenario_id=sid)
     try:
-        print(f"[{sid}] Sleeping {WAIT_SECONDS}s", flush=True)
-        time.sleep(WAIT_SECONDS)
+        # Wait until every alert the scenario expects is firing (checks every 15s; raises on timeout,
+        # so Langfuse marks the item as failed instead of grading an empty report).
+        print(f"[{sid}] Waiting for alerts", flush=True)
+        run_scenario(action="verify", scenario_id=sid, alert_timeout=ALERT_TIMEOUT)
         print(f"[{sid}] Investigating", flush=True)
         return investigate()
     finally:

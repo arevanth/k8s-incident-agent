@@ -2,7 +2,7 @@
 
 Files:
   evals/eval.py      this runner: one experiment item per scenario
-  evals/scenario.py  the task: inject -> wait 120s -> agent investigates -> reset
+  evals/scenario.py  the task: inject -> wait for alerts -> agent investigates -> reset
   evals/judge.py     the evaluator: the judge grades each report against the ground truth
 
 Run from the project root:
