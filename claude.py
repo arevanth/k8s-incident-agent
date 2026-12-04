@@ -19,6 +19,7 @@ def call_claude(client, model: str, max_tokens: int, system_prompt: str, message
     response = client.messages.create(
         model=model,
         max_tokens=max_tokens,
+        cache_control={"type": "ephemeral"},
         system=system_prompt,
         messages=messages,
         tools=tools or anthropic.omit,  # omit = leave the field out when there are no tools
