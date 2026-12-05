@@ -1,6 +1,6 @@
 """The workload specialist. Pods that crash, restart, are Pending, not ready, or can't pull their image."""
 from agent import AgentConfig
-from specialists.base import SPECIALIST_BASE
+from specialists.common.prompt import SPECIALIST_BASE
 from tools import DESCRIBE_POD, GET_EVENTS, GET_LOGS, GET_PODS
 
 WORKLOAD_PROMPT = SPECIALIST_BASE + """

@@ -6,18 +6,17 @@ Files:
   evals/judge.py     the evaluator: the judge grades each report against the ground truth
 
 Run from the project root:
-  uv run python -m evals.eval lead      # the lead + specialists (default)
+  uv run python -m evals.eval lead      # the lead + specialists (default; start the 3 specialist servers first)
   uv run python -m evals.eval single    # the Phase 1 single agent, for comparison
 
 Results: Langfuse -> Experiments, one run per eval, with the 5 judge scores and a total per scenario.
 """
-import os
 import sys
 from datetime import datetime, timezone
 
 import yaml
 
-from lead import LEAD
+from lead import LEAD, build_lead
 from single_agent import SINGLE_AGENT
 from evals.judge import JUDGE_MODEL, judge_evaluator
 from evals.scenario import SCENARIOS_DIR, make_task
@@ -37,11 +36,12 @@ def load_items() -> list[dict]:
     return items
 
 
-AGENTS = {"lead": LEAD, "single": SINGLE_AGENT}
+# name -> (how to build the agent for each incident, its config for the run name and metadata)
+AGENTS = {"lead": (build_lead, LEAD), "single": (lambda: SINGLE_AGENT, SINGLE_AGENT)}
 
 
 def main() -> None:
-    config = AGENTS[sys.argv[1] if len(sys.argv) > 1 else "lead"]
+    make_agent, config = AGENTS[sys.argv[1] if len(sys.argv) > 1 else "lead"]
     time_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lf = langfuse()
     try:
@@ -49,7 +49,7 @@ def main() -> None:
             name="k8s-incident-agent",
             run_name=f"{config.version}-{time_stamp}",
             data=load_items(),
-            task=make_task(config=config),
+            task=make_task(make_agent=make_agent),
             evaluators=[judge_evaluator],
             max_concurrency=1,  # every scenario breaks the same cluster, so run them one at a time
             metadata={"agent_version": config.version, "model": config.model,

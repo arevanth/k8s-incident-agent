@@ -4,7 +4,6 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from subprocess import CompletedProcess
 
 TESTENV = Path(__file__).resolve().parent.parent.parent / "testenv"
 KUBECTL = str(TESTENV / ".bin" / "kubectl")

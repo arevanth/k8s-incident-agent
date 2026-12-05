@@ -2,9 +2,14 @@
 
 Run from the project root:  uv run python incident.py
 """
+from typing import Callable
+
 from agent import AgentConfig, run_agent
-from lead import LEAD
+from lead import build_lead
 from alerts import get_firing_alerts
+from budget import incident_budget
+
+INCIDENT_BUDGET_USD = 2.00  # max Claude spend per incident, across the lead and all its specialists
 
 
 def get_alert_summary(alert: dict) -> str:
@@ -37,7 +42,20 @@ def build_incident_prompt(alerts, namespace) -> str:
     """
 
 
-def investigate(config: AgentConfig = LEAD) -> str:
+def investigate_namespace(namespace: str | None, alerts: list[dict],
+                          make_agent: Callable[[], AgentConfig] = build_lead) -> str:
+    """Investigate one incident (the alerts of one namespace) within its cost budget. Returns the report.
+
+    make_agent builds the agent fresh for each incident, so the lead picks up whichever specialists are up now.
+    """
+    config = make_agent()
+    with incident_budget(limit_usd=INCIDENT_BUDGET_USD) as budget:
+        report = run_agent(user_message=build_incident_prompt(alerts, namespace), config=config) or ""
+    print(f"[incident {namespace or 'cluster'}] cost ${budget.spent_usd:.2f} of ${budget.limit_usd:.2f}", flush=True)
+    return report
+
+
+def investigate(make_agent: Callable[[], AgentConfig] = build_lead) -> str:
     """Investigate the firing alerts, one investigation per namespace. Returns the report(s), or "" if none."""
     firing_alerts = get_firing_alerts()
     grouped_alerts = {}
@@ -46,8 +64,7 @@ def investigate(config: AgentConfig = LEAD) -> str:
 
     reports = []
     for namespace, alerts in grouped_alerts.items():
-        incident_prompt = build_incident_prompt(alerts, namespace)
-        reports.append(run_agent(user_message=incident_prompt, config=config) or "")
+        reports.append(investigate_namespace(namespace=namespace, alerts=alerts, make_agent=make_agent))
     return "\n\n".join(reports)
 
 

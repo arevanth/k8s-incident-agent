@@ -1,0 +1,25 @@
+# MySQL for the specialist agents' A2A task stores. Each agent gets its own database and user.
+#   start:  docker compose -f db/compose.yaml up -d
+#   stop:   docker compose -f db/compose.yaml down        (add -v to also delete the data)
+# Passwords come from db/.env (git-ignored); see db/.env.example.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: agents-mysql
+    ports:
+      - "127.0.0.1:3306:3306"          # this machine only
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in db/.env}
+      WORKLOAD_DB_PASSWORD: ${WORKLOAD_DB_PASSWORD:?set it in db/.env}
+      NETWORK_DB_PASSWORD: ${NETWORK_DB_PASSWORD:?set it in db/.env}
+      INFRA_DB_PASSWORD: ${INFRA_DB_PASSWORD:?set it in db/.env}
+    volumes:
+      - agents-mysql-data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro   # runs once, on the first start with an empty volume
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  agents-mysql-data:

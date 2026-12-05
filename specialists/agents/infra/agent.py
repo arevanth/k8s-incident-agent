@@ -1,6 +1,6 @@
 """The infra specialist. Nodes that are down, and pods that can't be scheduled."""
 from agent import AgentConfig
-from specialists.base import SPECIALIST_BASE
+from specialists.common.prompt import SPECIALIST_BASE
 from tools import DESCRIBE_NODE, GET_EVENTS, GET_NODES, GET_PODS
 
 INFRA_PROMPT = SPECIALIST_BASE + """

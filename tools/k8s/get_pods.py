@@ -1,6 +1,3 @@
-import subprocess
-from subprocess import CompletedProcess
-
 from tools.k8s.kube_helper import run_kubectl, validate_namespace
 
 GET_PODS_TOOL = {

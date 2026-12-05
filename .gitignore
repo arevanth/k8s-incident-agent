@@ -9,3 +9,5 @@ __pycache__/
 # Secrets / local env
 .env
 .env.*
+reports/
+!.env.example

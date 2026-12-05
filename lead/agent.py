@@ -1,7 +1,9 @@
-"""Phase 2: the lead agent. It reads the alerts, delegates to specialists, and writes the one report."""
+"""The lead agent. It reads the alerts, delegates to specialists over A2A, and writes the one report."""
+from dataclasses import replace
+
 from agent import AgentConfig
-from specialists.ask import ASK_SPECIALIST
 from tools import GET_NODES, GET_PODS
+from tools.a2a import build_ask_specialist, discover
 
 # The incident report format. The single agent uses it too, so the judge grades the same shape.
 REPORT_FORMAT = """
@@ -27,7 +29,7 @@ user traffic). Namespace observability runs the monitoring stack.
 Normally every pod is Running and Ready with 0 restarts, and every node is Ready.
 
 # Your team
-You have three specialists, reached with ask_specialist: workload, network and infra.
+Your specialists are listed in the ask_specialist tool, each with what it is good at.
 They see only the question you send them, so every question must stand on its own.
 You also have get_pods and get_nodes for a quick first look. Leave the deep digging to the specialists.
 
@@ -54,5 +56,15 @@ LEAD = AgentConfig(
     max_tokens=4096,
     max_turns=8,
     system_prompt=LEAD_PROMPT,
-    tools=(ASK_SPECIALIST, GET_PODS, GET_NODES),
+    tools=(GET_PODS, GET_NODES),  # ask_specialist is added per investigation by build_lead()
 )
+
+
+def build_lead() -> AgentConfig:
+    """The lead for one investigation, with an ask_specialist tool built from the specialists that are up right now."""
+    agents = discover()
+    if not agents:
+        print("⚠️ no specialists reachable; the lead will investigate with get_pods and get_nodes only", flush=True)
+        return LEAD
+    print(f"[lead] specialists: {', '.join(a.name for a in agents)}", flush=True)
+    return replace(LEAD, tools=(build_ask_specialist(agents=agents),) + LEAD.tools)

@@ -1,7 +1,2 @@
-"""Specialist agents: each answers one question from the lead, in one area, with only its own tools."""
-from specialists.infra import INFRA
-from specialists.network import NETWORK
-from specialists.workload import WORKLOAD
-
-# The lead picks a specialist by name (see the enum in specialists/ask.py).
-SPECIALISTS = {"workload": WORKLOAD, "network": NETWORK, "infra": INFRA}
+"""Specialist agents, each served over A2A: agents/<name>/ (agent + server), and the shared server code
+(common/, models/, db/). The lead reaches them only through their URLs, never by importing them."""

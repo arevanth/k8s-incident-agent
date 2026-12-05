@@ -1,6 +1,6 @@
 """The network specialist. Pods that look healthy, but traffic doesn't reach them."""
 from agent import AgentConfig
-from specialists.base import SPECIALIST_BASE
+from specialists.common.prompt import SPECIALIST_BASE
 from tools import DESCRIBE_POD, GET_ENDPOINTS, GET_LOGS, GET_NETWORK_POLICIES, GET_PODS, GET_SERVICES
 
 NETWORK_PROMPT = SPECIALIST_BASE + """
