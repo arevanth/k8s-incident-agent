@@ -1,5 +1,6 @@
 """Messages, Tasks and Artifacts: the work itself."""
 from enum import Enum
+from typing import Any
 
 from pydantic import Field
 
@@ -21,6 +22,7 @@ class Message(A2AModel):
     parts: list[Part] = Field(min_length=1)
     context_id: str | None = None
     task_id: str | None = None
+    metadata: dict[str, Any] | None = None
 
 
 class TaskState(str, Enum):

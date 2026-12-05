@@ -6,7 +6,7 @@ A2A Task model, so the rest of the server never deals with database rows.
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Engine, String
+from sqlalchemy import JSON, DateTime, Engine, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from specialists.models.task import Artifact, Message, Part, Task, TaskState, TaskStatus
@@ -71,3 +71,15 @@ class TaskRepository:
             row = session.get(TaskRow, task_id)
             row.artifacts = row.artifacts + [artifact.to_json()]  # a new list, so SQLAlchemy sees the change
             row.updated_at = now()
+
+    def fail_unfinished(self, reason: str) -> int:
+        """Mark every task still submitted or working as failed. Call it on startup: those tasks were running
+        when the server stopped, and nothing will ever finish them. Returns how many were marked."""
+        unfinished = [TaskState.SUBMITTED.value, TaskState.WORKING.value]
+        with Session(self.engine) as session, session.begin():
+            rows = session.scalars(select(TaskRow).where(TaskRow.state.in_(unfinished))).all()
+            for row in rows:
+                artifact = Artifact(artifact_id=str(uuid.uuid4()), name="error", parts=[Part(text=reason)])
+                row.artifacts = row.artifacts + [artifact.to_json()]
+                row.state, row.updated_at = TaskState.FAILED.value, now()
+            return len(rows)

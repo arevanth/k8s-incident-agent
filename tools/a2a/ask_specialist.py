@@ -3,7 +3,7 @@
 It's built fresh for each investigation, from whichever specialists answered discovery, so the
 lead only ever sees specialists that are actually up.
 """
-from tools.a2a.client import RemoteAgent, send_message
+from tools.a2a.client import RemoteAgent, send_message, wait_for_task
 from specialists.models.task import TaskState
 from tools import Tool
 
@@ -40,10 +40,11 @@ def build_ask_specialist(agents: list[RemoteAgent]) -> Tool:
     }
 
     def ask_specialist(specialist: str, question: str) -> str:
-        """Send the question over A2A and return the findings artifact as the tool result."""
+        """Send the question over A2A, poll until the task is done, and return its findings as the tool result."""
         agent = by_name[specialist]  # the enum keeps this to discovered names
         print(f"[lead -> {agent.name} @ {agent.url}] {question}", flush=True)
-        task = send_message(agent=agent, text=question)
+        task = send_message(agent=agent, text=question)        # returns at once, task not finished
+        task = wait_for_task(agent=agent, task=task)           # polls GetTask until completed or failed
         text = "\n".join(part.text for artifact in task.artifacts for part in artifact.parts)
         if task.status.state != TaskState.COMPLETED:
             return f"The {agent.name} task ended as {task.status.state.value}: {text or 'no details'}"

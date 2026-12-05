@@ -12,8 +12,15 @@ class JsonRpcRequest(A2AModel):
     params: dict[str, Any] = {}
 
 
+class SendMessageConfiguration(A2AModel):
+    # false: answer when the task is finished (the request stays open while the agent works).
+    # true:  answer at once with the task id; the caller polls GetTask until it's finished.
+    return_immediately: bool = False
+
+
 class SendMessageParams(A2AModel):
     message: Message
+    configuration: SendMessageConfiguration = SendMessageConfiguration()
 
 
 class GetTaskParams(A2AModel):

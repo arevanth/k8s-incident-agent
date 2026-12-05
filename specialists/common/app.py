@@ -3,9 +3,14 @@
 Two endpoints:
   GET  /.well-known/agent-card.json   the Agent Card
   POST /                              JSON-RPC, methods:
-                                        SendMessage  a question in -> runs the agent -> the finished Task
-                                        GetTask      look up a Task by id
+                                        SendMessage  a question in -> a Task. With returnImmediately the
+                                                     Task comes back at once and the agent runs in the
+                                                     background; otherwise it comes back finished.
+                                        GetTask      look up a Task by id (how callers poll)
 """
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Any
+
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -17,7 +22,9 @@ from specialists.db.task_repository import TaskRepository
 from specialists.models.agent import AgentCard, AgentInterface, AgentSkill
 from specialists.models.rpc import (INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, TASK_NOT_FOUND,
                                     GetTaskParams, JsonRpcRequest, SendMessageParams)
-from specialists.models.task import Task, TaskState
+from specialists.models.task import Message, Task, TaskState
+
+MAX_PARALLEL_TASKS = 4  # background investigations at once; more requests wait in a queue
 
 
 def build_agent_card(name: str, config: AgentConfig, url: str) -> AgentCard:
@@ -45,6 +52,10 @@ def create_app(name: str, config: AgentConfig, port: int, host: str = "127.0.0.1
     app = FastAPI(title=f"{name}-specialist")
     card = build_agent_card(name=name, config=config, url=f"http://{host}:{port}/")
     tasks = TaskRepository(engine=create_db_engine(agent_name=name))
+    failed = tasks.fail_unfinished(reason="the server restarted while this task was running")
+    if failed:
+        print(f"⚠️ {name}: marked {failed} unfinished task(s) from before the restart as failed", flush=True)
+    workers = ThreadPoolExecutor(max_workers=MAX_PARALLEL_TASKS, thread_name_prefix=f"{name}-task")
 
     @app.get("/.well-known/agent-card.json")
     def agent_card() -> dict:
@@ -65,39 +76,64 @@ def create_app(name: str, config: AgentConfig, port: int, host: str = "127.0.0.1
                              "not a JSON-RPC request: needs jsonrpc, id, method, params")
 
         if rpc.method == "SendMessage":
-            try:
-                params = SendMessageParams.model_validate(rpc.params)
-            except ValidationError as e:
-                return rpc_error(rpc.id, INVALID_PARAMS, f"invalid params: {e.errors()[0]['msg']}")
-            # The agent is ordinary blocking code: run it in a worker thread so the server stays responsive.
-            task = await run_in_threadpool(send_message, tasks=tasks, config=config, params=params)
-            return rpc_result(rpc.id, {"task": task.to_json()})
+            return await receive_message(tasks, workers, config, rpc.id, rpc.params)
 
         if rpc.method == "GetTask":
-            try:
-                params = GetTaskParams.model_validate(rpc.params)
-            except ValidationError:
-                return rpc_error(rpc.id, INVALID_PARAMS, "params.id (the task id) is required")
-            task = tasks.get(params.id)
-            if task is None:
-                return rpc_error(rpc.id, TASK_NOT_FOUND, f"no task with id {params.id}")
-            return rpc_result(rpc.id, {"task": task.to_json()})
+            return await get_task(tasks, rpc.id, rpc.params)
 
-        return rpc_error(rpc.id, METHOD_NOT_FOUND, f"unknown method {rpc.method}; this agent supports SendMessage and GetTask")
+        return rpc_error(rpc.id, METHOD_NOT_FOUND, f"unknown method {rpc.method}; this agent supports "
+                                                   "SendMessage and GetTask")
 
     return app
 
 
-def send_message(tasks: TaskRepository, config: AgentConfig, params: SendMessageParams) -> Task:
-    """One A2A request = one Task = one run of the specialist."""
-    task = tasks.create(message=params.message)           # state: submitted
-    tasks.set_state(task_id=task.id, state=TaskState.WORKING)   # state: working
-    question = "\n".join(part.text for part in params.message.parts)
+async def receive_message(tasks: TaskRepository, workers: ThreadPoolExecutor, config: AgentConfig, request_id: str,
+                          params: dict[str, Any]):
     try:
-        findings = run_agent(user_message=question, config=config)
-        tasks.add_artifact(task_id=task.id, name="findings", text=findings or "No findings (the specialist hit a limit).")
-        tasks.set_state(task_id=task.id, state=TaskState.COMPLETED)
+        params = SendMessageParams.model_validate(params)
+    except ValidationError as e:
+        return rpc_error(request_id, INVALID_PARAMS, f"invalid params: {e.errors()[0]['msg']}")
+    task = await run_in_threadpool(tasks.create, message=params.message)  # state: submitted
+    if params.configuration.return_immediately:
+        # Reply now with the task id; the agent runs on a background worker.
+        future = workers.submit(run_task, tasks=tasks, config=config, task_id=task.id, message=params.message)
+        future.add_done_callback(log_crash)
+        return rpc_result(request_id, {"task": task.to_json()})
+    # Reply when finished. The agent is blocking code, so it runs on a thread, not the event loop.
+    task = await run_in_threadpool(run_task, tasks=tasks, config=config, task_id=task.id, message=params.message)
+    return rpc_result(request_id, {"task": task.to_json()})
+
+
+async def get_task(tasks: TaskRepository, request_id: str, params: dict[str, Any]):
+    try:
+        params = GetTaskParams.model_validate(params)
+    except ValidationError:
+        return rpc_error(request_id, INVALID_PARAMS, "params.id (the task id) is required")
+    task = await run_in_threadpool(tasks.get, params.id)
+    if task is None:
+        return rpc_error(request_id, TASK_NOT_FOUND, f"no task with id {params.id}")
+    return rpc_result(request_id, {"task": task.to_json()})
+
+
+def run_task(tasks: TaskRepository, config: AgentConfig, task_id: str, message: Message) -> Task:
+    """Run the specialist on an already-created task: working -> completed (findings) or failed (error)."""
+    tasks.set_state(task_id=task_id, state=TaskState.WORKING)  # state: working
+    question = "\n".join(part.text for part in message.parts)
+    metadata = message.metadata or {}
+    try:
+        findings = run_agent(user_message=question, config=config, langfuse_trace_id=metadata.get("traceId"),
+                             langfuse_parent_observation_id=metadata.get("parentSpanId"))
+        tasks.add_artifact(task_id=task_id, name="findings",
+                           text=findings or "No findings (the specialist hit a limit).")
+        tasks.set_state(task_id=task_id, state=TaskState.COMPLETED)
     except Exception as e:  # the caller gets a failed task with the reason, not a crash
-        tasks.add_artifact(task_id=task.id, name="error", text=f"investigation failed: {e}")
-        tasks.set_state(task_id=task.id, state=TaskState.FAILED)
-    return tasks.get(task.id)  # the stored task, with its final state and artifacts
+        tasks.add_artifact(task_id=task_id, name="error", text=f"investigation failed: {e}")
+        tasks.set_state(task_id=task_id, state=TaskState.FAILED)
+    return tasks.get(task_id)  # the stored task, with its final state and artifacts
+
+
+def log_crash(future: Future) -> None:
+    """A background task that crashed outside run_task's own error handling (e.g. the database went away).
+    Without this, the thread pool would swallow the exception silently."""
+    if future.exception() is not None:
+        print(f"⚠️ background task crashed: {future.exception()!r}", flush=True)

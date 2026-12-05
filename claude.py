@@ -2,7 +2,6 @@ import functools
 
 import anthropic
 
-from budget import charge
 from tracing import langfuse, observe
 
 # $ per 1M tokens (input, output), for cost tracking. Update if prices change.
@@ -49,7 +48,6 @@ def call_claude(client, model: str, max_tokens: int, system_prompt: str, message
             "input_cache_creation": usage["input_cache_creation"] * in_price * CACHE_WRITE / 1e6,
             "output": usage["output"] * out_price / 1e6,
         }
-        charge(sum(cost.values()))  # count it against this incident's budget
 
     # Record this call in Langfuse: what was sent, what came back, tokens and cost.
     langfuse().update_current_generation(

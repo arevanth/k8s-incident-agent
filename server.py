@@ -65,7 +65,7 @@ def save_report(namespace: str | None, report: str) -> Path:
 
 
 def worker() -> None:
-    """Run queued investigations one at a time (they share one cluster and one API budget)."""
+    """Run queued investigations one at a time (they share one cluster)."""
     while True:
         namespace = work.get()
         name = namespace or "cluster"
