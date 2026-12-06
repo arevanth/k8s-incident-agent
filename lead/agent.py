@@ -2,8 +2,9 @@
 from dataclasses import replace
 
 from agent import AgentConfig
-from tools import GET_NODES, GET_PODS
 from tools.a2a import build_ask_specialist, discover
+from tools.mcp.client import server_url
+from tools.mcp.mcp_tools import build_mcp_tools
 
 # The incident report format. The single agent uses it too, so the judge grades the same shape.
 REPORT_FORMAT = """
@@ -50,21 +51,25 @@ say so.
 # The report
 """ + REPORT_FORMAT
 
+LEAD_TOOLS = ("get_pods", "get_nodes")
+
 LEAD = AgentConfig(
     version="lead-v1",
     model="claude-opus-5-5",
     max_tokens=4096,
     max_turns=8,
     system_prompt=LEAD_PROMPT,
-    tools=(GET_PODS, GET_NODES),  # ask_specialist is added per investigation by build_lead()
+    tools=(),  # filled in per investigation by build_lead(): the MCP tools, plus ask_specialist
 )
 
 
 def build_lead() -> AgentConfig:
     """The lead for one investigation, with an ask_specialist tool built from the specialists that are up right now."""
     agents = discover()
+    mcp_tools = build_mcp_tools(url=server_url(), names=LEAD_TOOLS)
     if not agents:
         print("⚠️ no specialists reachable; the lead will investigate with get_pods and get_nodes only", flush=True)
-        return LEAD
+        return replace(LEAD, tools=mcp_tools)
     print(f"[lead] specialists: {', '.join(a.name for a in agents)}", flush=True)
-    return replace(LEAD, tools=(build_ask_specialist(agents=agents),) + LEAD.tools)
+    return replace(LEAD,
+                   tools=(build_ask_specialist(agents=agents),) + mcp_tools)

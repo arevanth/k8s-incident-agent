@@ -4,14 +4,19 @@ Run from the project root:  uv run python -m specialists.agents.infra.server
   Agent Card:  http://127.0.0.1:9103/.well-known/agent-card.json
   API docs:    http://127.0.0.1:9103/docs
 """
+from dataclasses import replace
+
 import uvicorn
 
+from specialists.agents.infra.agent import INFRA, INFRA_TOOLS
 from specialists.common.app import create_app
-from specialists.agents.infra.agent import INFRA
+from tools.mcp.client import server_url
+from tools.mcp.mcp_tools import build_mcp_tools
 
 PORT = 9103
 
-app = create_app(name="infra", config=INFRA, port=PORT)
+config = replace(INFRA, tools=build_mcp_tools(url=server_url(), names=INFRA_TOOLS))
+app = create_app(name="infra", config=config, port=PORT)
 
 if __name__ == "__main__":
     print(f"infra specialist on http://127.0.0.1:{PORT}  (card: /.well-known/agent-card.json)", flush=True)

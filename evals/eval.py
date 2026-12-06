@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 import yaml
 
 from lead import LEAD, build_lead
-from single_agent import SINGLE_AGENT
+from single_agent import SINGLE_AGENT, build_single_agent
 from evals.judge import JUDGE_MODEL, judge_evaluator
 from evals.scenario import SCENARIOS_DIR, make_task
 from tracing import langfuse
@@ -37,7 +37,7 @@ def load_items() -> list[dict]:
 
 
 # name -> (how to build the agent for each incident, its config for the run name and metadata)
-AGENTS = {"lead": (build_lead, LEAD), "single": (lambda: SINGLE_AGENT, SINGLE_AGENT)}
+AGENTS = {"lead": (build_lead, LEAD), "single": (build_single_agent, SINGLE_AGENT)}
 
 
 def main() -> None:
