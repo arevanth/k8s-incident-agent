@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from mcp_servers.k8s.kube_helper import run_kubectl, validate_namespace
+from mcp_servers.common.kube_helper import run_kubectl, validate_namespace
 
 # EndpointSlices replace the deprecated Endpoints API; these columns keep the output short.
 COLUMNS = (

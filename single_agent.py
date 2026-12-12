@@ -3,8 +3,8 @@ from dataclasses import replace
 
 from agent import AgentConfig
 from lead import REPORT_FORMAT
-from tools.mcp.client import server_url
-from tools.mcp.mcp_tools import build_mcp_tools
+from clients.mcp.client import investigation_mcp_tools_server_url
+from clients.mcp.tools import build_mcp_tools
 
 SINGLE_AGENT_PROMPT = """
 You are a kubernetes SRE assistant. You're investigating alerts and your job is to find the root cause and recommend a fix, not to fix anything yourself.
@@ -29,4 +29,4 @@ SINGLE_AGENT = AgentConfig(
 
 
 def build_single_agent() -> AgentConfig:
-    return replace(SINGLE_AGENT, tools=build_mcp_tools(url=server_url(), names=SINGLE_AGENT_TOOLS))
+    return replace(SINGLE_AGENT, tools=build_mcp_tools(url=investigation_mcp_tools_server_url(), names=SINGLE_AGENT_TOOLS))

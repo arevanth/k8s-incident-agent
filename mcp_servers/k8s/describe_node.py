@@ -3,7 +3,7 @@ from typing import Annotated
 from pydantic import Field
 
 from mcp_servers.k8s.describe_pod import trim_describe
-from mcp_servers.k8s.kube_helper import run_kubectl, validate_node_name
+from mcp_servers.common.kube_helper import run_kubectl, validate_node_name
 
 MAX_LINES = 150
 

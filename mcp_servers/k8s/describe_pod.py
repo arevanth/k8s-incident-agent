@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from mcp_servers.k8s.kube_helper import run_kubectl, validate_namespace, validate_pod_name
+from mcp_servers.common.kube_helper import run_kubectl, validate_namespace, validate_pod_name
 
 # describe output can be long; every tool result is re-sent on each later turn.
 MAX_LINES = 150

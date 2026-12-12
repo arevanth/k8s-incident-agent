@@ -124,7 +124,7 @@ def run_task(tasks: TaskRepository, config: AgentConfig, task_id: str, message: 
         findings = run_agent(user_message=question, config=config, langfuse_trace_id=metadata.get("traceId"),
                              langfuse_parent_observation_id=metadata.get("parentSpanId"))
         tasks.add_artifact(task_id=task_id, name="findings",
-                           text=findings or "No findings (the specialist hit a limit).")
+                           tex or "No findings (the specialist hit a limit).")
         tasks.set_state(task_id=task_id, state=TaskState.COMPLETED)
     except Exception as e:  # the caller gets a failed task with the reason, not a crash
         tasks.add_artifact(task_id=task_id, name="error", text=f"investigation failed: {e}")

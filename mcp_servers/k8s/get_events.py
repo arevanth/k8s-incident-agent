@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from mcp_servers.k8s.kube_helper import run_kubectl, validate_namespace
+from mcp_servers.common.kube_helper import run_kubectl, validate_namespace
 
 # Every tool result is re-sent on each later turn, so keep this small.
 MAX_EVENTS = 40

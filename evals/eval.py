@@ -16,10 +16,11 @@ from datetime import datetime, timezone
 
 import yaml
 
-from lead import LEAD, build_lead
-from single_agent import SINGLE_AGENT, build_single_agent
+from agent import AgentConfig
+from lead import build_lead
+from single_agent import build_single_agent
 from evals.judge import JUDGE_MODEL, judge_evaluator
-from evals.scenario import SCENARIOS_DIR, make_task
+from evals.scenario import SCENARIOS_DIR, make_task, run_scenario
 from tracing import langfuse
 
 
@@ -36,12 +37,20 @@ def load_items() -> list[dict]:
     return items
 
 
-# name -> (how to build the agent for each incident, its config for the run name and metadata)
-AGENTS = {"lead": (build_lead, LEAD), "single": (build_single_agent, SINGLE_AGENT)}
+def get_agent(name: str) -> AgentConfig:
+    """The agent to evaluate, built once for the whole run: "lead" (with the specialists) or "single"."""
+    if name == "lead":
+        return build_lead()
+    if name == "single":
+        return build_single_agent()
+    sys.exit(f"unknown agent {name!r}: use lead or single")
 
 
 def main() -> None:
-    make_agent, config = AGENTS[sys.argv[1] if len(sys.argv) > 1 else "lead"]
+    config = get_agent(name=sys.argv[1] if len(sys.argv) > 1 else "lead")
+    # Start from a healthy lab: a scenario left active (e.g. by a manual run) makes every inject fail
+    print("Resetting the lab", flush=True)
+    run_scenario(action="reset")
     time_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lf = langfuse()
     try:
@@ -49,7 +58,7 @@ def main() -> None:
             name="k8s-incident-agent",
             run_name=f"{config.version}-{time_stamp}",
             data=load_items(),
-            task=make_task(make_agent=make_agent),
+            task=make_task(config=config),
             evaluators=[judge_evaluator],
             max_concurrency=1,  # every scenario breaks the same cluster, so run them one at a time
             metadata={"agent_version": config.version, "model": config.model,

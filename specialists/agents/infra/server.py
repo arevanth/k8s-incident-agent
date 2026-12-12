@@ -10,12 +10,12 @@ import uvicorn
 
 from specialists.agents.infra.agent import INFRA, INFRA_TOOLS
 from specialists.common.app import create_app
-from tools.mcp.client import server_url
-from tools.mcp.mcp_tools import build_mcp_tools
+from clients.mcp.client import investigation_mcp_tools_server_url
+from clients.mcp.tools import build_mcp_tools
 
 PORT = 9103
 
-config = replace(INFRA, tools=build_mcp_tools(url=server_url(), names=INFRA_TOOLS))
+config = replace(INFRA, tools=build_mcp_tools(url=investigation_mcp_tools_server_url(), names=INFRA_TOOLS))
 app = create_app(name="infra", config=config, port=PORT)
 
 if __name__ == "__main__":

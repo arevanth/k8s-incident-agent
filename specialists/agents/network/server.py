@@ -10,12 +10,12 @@ import uvicorn
 
 from specialists.agents.network.agent import NETWORK, NETWORK_TOOLS
 from specialists.common.app import create_app
-from tools.mcp.client import server_url
-from tools.mcp.mcp_tools import build_mcp_tools
+from clients.mcp.client import investigation_mcp_tools_server_url
+from clients.mcp.tools import build_mcp_tools
 
 PORT = 9102
 
-config = replace(NETWORK, tools=build_mcp_tools(url=server_url(), names=NETWORK_TOOLS))
+config = replace(NETWORK, tools=build_mcp_tools(url=investigation_mcp_tools_server_url(), names=NETWORK_TOOLS))
 app = create_app(name="network", config=config, port=PORT)
 
 if __name__ == "__main__":

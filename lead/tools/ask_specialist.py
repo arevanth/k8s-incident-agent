@@ -3,9 +3,9 @@
 It's built fresh for each investigation, from whichever specialists answered discovery, so the
 lead only ever sees specialists that are actually up.
 """
-from tools.a2a.client import RemoteAgent, send_message, wait_for_task
+from clients.a2a.client import RemoteAgent, send_message, wait_for_task
 from specialists.models.task import TaskState
-from tools import Tool
+from clients import Tool
 
 
 def build_ask_specialist(agents: list[RemoteAgent]) -> Tool:

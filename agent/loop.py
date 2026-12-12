@@ -1,7 +1,7 @@
 """The agent loop, shared by every agent: call Claude, run the tools it asks for, repeat."""
 from agent.config import AgentConfig
 from claude import call_claude, get_client
-from tools import Tool
+from clients import Tool
 from tracing import langfuse, observe
 
 

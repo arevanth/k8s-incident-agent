@@ -10,8 +10,8 @@ import urllib.request
 ALERTMANAGER_URL = "http://127.0.0.1:30093"
 
 
-def get_firing_alerts(namespace: str | None = None) -> list[dict]:
-    """Return active, non-silenced alerts, oldest first, optionally only those for one namespace.
+def get_firing_alerts() -> list[dict]:
+    """Return every active, non-silenced alert, oldest first.
 
     Each alert is simplified to:
       {"name", "severity", "namespace", "labels", "summary", "starts_at"}
@@ -32,9 +32,13 @@ def get_firing_alerts(namespace: str | None = None) -> list[dict]:
             "starts_at": a.get("startsAt", ""),
         })
 
-    if namespace is not None:
-        alerts = [a for a in alerts if a["namespace"] == namespace]
     return sorted(alerts, key=lambda a: a["starts_at"])
+
+
+def get_firing_alerts_in(namespace: str | None) -> list[dict]:
+    """The firing alerts of one namespace. None means cluster-level alerts (e.g. NodeNotReady), which
+    have no namespace label; it does not mean "every namespace" (that's get_firing_alerts())."""
+    return [a for a in get_firing_alerts() if a["namespace"] == namespace]
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """What defines one agent: its model, limits, system prompt and tools."""
 from dataclasses import dataclass
 
-from tools import Tool
+from clients import Tool
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,8 @@
 """Turn the tools an MCP server offers into our Tool objects, so the agent loop can run them."""
 from mcp.types import Tool as McpTool
 
-from tools import Tool
-from tools.mcp.client import call_tool, list_tools
+from clients import Tool
+from clients.mcp.client import call_tool, list_tools
 
 
 def build_mcp_tool(url: str, mcp_tool: McpTool) -> Tool:

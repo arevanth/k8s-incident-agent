@@ -1,4 +1,4 @@
-from mcp_servers.k8s.kube_helper import run_kubectl
+from mcp_servers.common.kube_helper import run_kubectl
 
 
 def get_nodes() -> str:

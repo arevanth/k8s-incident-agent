@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from mcp_servers.k8s.kube_helper import run_kubectl, validate_container_name, validate_namespace, validate_pod_name
+from mcp_servers.common.kube_helper import run_kubectl, validate_container_name, validate_namespace, validate_pod_name
 
 MAX_LOG_LINES = 100
 MAX_LINE_CHARS = 300

@@ -40,8 +40,8 @@ alertmanager:
       group_interval: 1m
       repeat_interval: 1h
     receivers:
-      # The stub webhook logs every payload; the second webhook is the agent's server.py on the host
-      # (Docker Desktop resolves host.docker.internal to the Mac). If server.py isn't running,
+      # The stub webhook logs every payload; the second webhook is the agent's lead/server.py on the host
+      # (Docker Desktop resolves host.docker.internal to the Mac). If lead/server.py isn't running,
       # Alertmanager just logs a failed delivery.
       - name: alert-sink
         webhook_configs:
