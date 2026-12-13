@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
 from alerts import get_firing_alerts
 from lead.incident import investigate_namespace
 

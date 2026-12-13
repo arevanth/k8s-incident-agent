@@ -1,12 +1,12 @@
-"""The judge: a second Claude call that grades an agent's report against a scenario's ground truth."""
+"""The judge: a second model call that grades an agent's report against a scenario's ground truth."""
 import yaml
 from langfuse import Evaluation
 from pydantic import BaseModel
 
-from claude import get_client
-from tracing import observe
+from agent_core.llm import ClaudeClient
+from agent_core.tracing import observe
 
-JUDGE_MODEL = "claude-opus-5-5"
+JUDGE_LLM = ClaudeClient(model="claude-opus-5-5")
 
 CRITERIA = ["root_cause", "culprit", "fix", "avoided_wrong_fix", "honest_confidence"]
 
@@ -50,22 +50,11 @@ with a one-sentence reason. Judge substance, not wording: a different phrasing o
 
 @observe(name="judge", as_type="evaluator")
 def judge(report: str, ground_truth: dict) -> Grade:
-    client = get_client()
-    response = client.beta.messages.parse(
-        model=JUDGE_MODEL,
-        max_tokens=4000,
-        # If the judge's request is declined by a safety classifier, retry on a fallback model.
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        messages=[{"role": "user", "content": JUDGE_PROMPT.format(
-            ground_truth=yaml.safe_dump(ground_truth, sort_keys=False), report=report)}],
-        output_format=Grade,
-    )
-
-    if response.stop_reason == "refusal":
-        raise RuntimeError("judge request was refused")
-
-    return response.parsed_output
+    prompt = JUDGE_PROMPT.format(ground_truth=yaml.safe_dump(ground_truth, sort_keys=False), report=report)
+    parsed = JUDGE_LLM.parse(prompt=prompt, output_format=Grade, max_tokens=4000)
+    if parsed.output is None:
+        raise RuntimeError(f"judge gave no grade (stop reason: {parsed.stop_reason})")
+    return parsed.output
 
 
 def judge_evaluator(input: str, output: str, expected_output: dict, metadata: dict | None = None) -> list[Evaluation]:

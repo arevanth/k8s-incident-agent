@@ -2,7 +2,7 @@
 
 Used by the webhook server (lead/server.py) and by the evals (evals/scenario.py).
 """
-from agent import AgentConfig, run_agent
+from agent_core.agent import AgentConfig, run_agent
 
 
 def get_alert_summary(alert: dict) -> str:

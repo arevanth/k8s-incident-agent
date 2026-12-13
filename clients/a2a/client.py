@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import httpx
 
 from specialists.models.task import Task, TaskState
-from tracing import langfuse
+from agent_core.tracing import langfuse
 
 # Where to look for specialists. Override with SPECIALIST_URLS="http://host1:9101,http://host2:9102".
 DEFAULT_URLS = "http://127.0.0.1:9101,http://127.0.0.1:9102,http://127.0.0.1:9103"

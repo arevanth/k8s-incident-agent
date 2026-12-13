@@ -1,7 +1,8 @@
 """Phase 1: one agent with every tool. Kept as the baseline that the lead + specialists must beat."""
 from dataclasses import replace
 
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
+from agent_core.llm import ClaudeClient
 from lead import REPORT_FORMAT
 from clients.mcp.client import investigation_mcp_tools_server_url
 from clients.mcp.tools import build_mcp_tools
@@ -20,7 +21,7 @@ SINGLE_AGENT_TOOLS = ("get_pods", "get_events", "describe_pod", "get_logs", "get
 
 SINGLE_AGENT = AgentConfig(
     version="k8s-incident-agent-v2",
-    model="claude-opus-5-5",
+    llm=ClaudeClient(model="claude-opus-5-5"),
     max_tokens=4096,
     max_turns=10,
     system_prompt=SINGLE_AGENT_PROMPT,

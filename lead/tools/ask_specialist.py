@@ -5,7 +5,7 @@ lead only ever sees specialists that are actually up.
 """
 from clients.a2a.client import RemoteAgent, send_message, wait_for_task
 from specialists.models.task import TaskState
-from clients import Tool
+from agent_core.agent import Tool
 
 
 def build_ask_specialist(agents: list[RemoteAgent]) -> Tool:

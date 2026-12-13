@@ -1,5 +1,6 @@
 """The network specialist. Pods that look healthy, but traffic doesn't reach them."""
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
+from agent_core.llm import ClaudeClient
 from specialists.common.prompt import SPECIALIST_BASE
 
 NETWORK_PROMPT = SPECIALIST_BASE + """
@@ -12,7 +13,7 @@ NETWORK_TOOLS = ("get_services", "get_endpoints", "get_network_policies", "get_p
 
 NETWORK = AgentConfig(
     version="network-specialist-v1",
-    model="claude-opus-5-5",
+    llm=ClaudeClient(model="claude-opus-5-5"),
     max_tokens=4096,
     max_turns=8,
     system_prompt=NETWORK_PROMPT,

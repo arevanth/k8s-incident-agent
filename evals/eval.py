@@ -16,12 +16,12 @@ from datetime import datetime, timezone
 
 import yaml
 
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
 from lead import build_lead
 from single_agent import build_single_agent
-from evals.judge import JUDGE_MODEL, judge_evaluator
+from evals.judge import JUDGE_LLM, judge_evaluator
 from evals.scenario import SCENARIOS_DIR, make_task, run_scenario
-from tracing import langfuse
+from agent_core.tracing import langfuse
 
 
 def load_items() -> list[dict]:
@@ -61,8 +61,8 @@ def main() -> None:
             task=make_task(config=config),
             evaluators=[judge_evaluator],
             max_concurrency=1,  # every scenario breaks the same cluster, so run them one at a time
-            metadata={"agent_version": config.version, "model": config.model,
-                      "judge_model": JUDGE_MODEL},
+            metadata={"agent_version": config.version, "model": config.llm.model,
+                      "judge_model": JUDGE_LLM.model},
         )
     finally:
         lf.flush()  # send any buffered traces before exiting

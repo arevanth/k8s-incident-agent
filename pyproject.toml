@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Multi-agent Kubernetes incident responder (learning project)"
 requires-python = ">=3.13"
 dependencies = [
-    "anthropic>=2.16.0",
+    "agent-core",
     "cryptography>=51.0.0",
     "fastapi>=0.165.1",
     "langfuse>=5.3.0",
@@ -14,3 +14,6 @@ dependencies = [
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.55.0",
 ]
+
+[tool.uv.sources]
+agent-core = { git = "https://github.com/arevanth/agent-core", rev = "v0.1.0" }

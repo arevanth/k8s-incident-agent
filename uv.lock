@@ -9,6 +9,16 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agent-core"
+version = "0.1.0"
+source = { git = "https://github.com/arevanth/agent-core?rev=v0.1.0#92b1b033efc0b109c285e97f51255b59a159eb37" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "langfuse" },
+    { name = "pydantic" },
+]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.7"
 source = { registry = "https://pypi.org/simple" }
@@ -583,7 +593,7 @@ name = "k8s-incident-agent"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "anthropic" },
+    { name = "agent-core" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "langfuse" },
@@ -596,7 +606,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", specifier = ">=2.16.0" },
+    { name = "agent-core", git = "https://github.com/arevanth/agent-core?rev=v0.1.0" },
     { name = "cryptography", specifier = ">=51.0.0" },
     { name = "fastapi", specifier = ">=0.165.1" },
     { name = "langfuse", specifier = ">=5.3.0" },

@@ -1,5 +1,6 @@
 """The workload specialist. Pods that crash, restart, are Pending, not ready, or can't pull their image."""
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
+from agent_core.llm import ClaudeClient
 from specialists.common.prompt import SPECIALIST_BASE
 
 WORKLOAD_PROMPT = SPECIALIST_BASE + """
@@ -12,7 +13,7 @@ WORKLOAD_TOOLS = ("get_pods", "get_events", "describe_pod", "get_logs")
 
 WORKLOAD = AgentConfig(
     version="workload-specialist-v1",
-    model="claude-opus-5-5",
+    llm=ClaudeClient(model="claude-opus-5-5"),
     max_tokens=4096,
     max_turns=8,
     system_prompt=WORKLOAD_PROMPT,

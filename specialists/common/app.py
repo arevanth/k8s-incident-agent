@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from agent import AgentConfig, run_agent
+from agent_core.agent import AgentConfig, run_agent
 from specialists.db.db import create_db_engine
 from specialists.db.task_repository import TaskRepository
 from specialists.models.agent import AgentCard, AgentInterface, AgentSkill
@@ -124,7 +124,7 @@ def run_task(tasks: TaskRepository, config: AgentConfig, task_id: str, message: 
         findings = run_agent(user_message=question, config=config, langfuse_trace_id=metadata.get("traceId"),
                              langfuse_parent_observation_id=metadata.get("parentSpanId"))
         tasks.add_artifact(task_id=task_id, name="findings",
-                           tex or "No findings (the specialist hit a limit).")
+                           text=findings or "No findings (the specialist hit a limit).")
         tasks.set_state(task_id=task_id, state=TaskState.COMPLETED)
     except Exception as e:  # the caller gets a failed task with the reason, not a crash
         tasks.add_artifact(task_id=task_id, name="error", text=f"investigation failed: {e}")

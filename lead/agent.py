@@ -1,7 +1,8 @@
 """The lead agent. It reads the alerts, delegates to specialists over A2A, and writes the one report."""
 from dataclasses import replace
 
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
+from agent_core.llm import ClaudeClient
 from clients.a2a import discover
 from clients.mcp.client import investigation_mcp_tools_server_url, list_tools, remediation_mcp_tools_server_url
 from clients.mcp.tools import build_mcp_tools
@@ -61,7 +62,7 @@ LEAD_INVESTIGATE_TOOLS = ("get_pods", "get_nodes")
 
 LEAD = AgentConfig(
     version="lead-v2",
-    model="claude-opus-5-5",
+    llm=ClaudeClient(model="claude-opus-5-5"),
     max_tokens=4096,
     max_turns=8,
     system_prompt=LEAD_PROMPT,

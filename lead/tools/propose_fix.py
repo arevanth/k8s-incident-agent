@@ -13,7 +13,7 @@ from pathlib import Path
 
 from mcp.types import Tool as McpTool
 
-from clients import Tool
+from agent_core.agent import Tool
 
 PROPOSALS_DIR = Path(__file__).resolve().parent.parent.parent / "proposals"
 

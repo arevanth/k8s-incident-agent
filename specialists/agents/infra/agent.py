@@ -1,5 +1,6 @@
 """The infra specialist. Nodes that are down, and pods that can't be scheduled."""
-from agent import AgentConfig
+from agent_core.agent import AgentConfig
+from agent_core.llm import ClaudeClient
 from specialists.common.prompt import SPECIALIST_BASE
 
 INFRA_PROMPT = SPECIALIST_BASE + """
@@ -12,7 +13,7 @@ INFRA_TOOLS = ("get_nodes", "describe_node", "get_pods", "get_events")
 
 INFRA = AgentConfig(
     version="infra-specialist-v1",
-    model="claude-opus-5-5",
+    llm=ClaudeClient(model="claude-opus-5-5"),
     max_tokens=4096,
     max_turns=8,
     system_prompt=INFRA_PROMPT,
