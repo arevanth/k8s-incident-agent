@@ -8,6 +8,7 @@ URL: http://127.0.0.1:9201/mcp
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
+from mcp_servers.common.auth import StaticTokenVerifier, auth_settings
 from mcp_servers.common.errors import report_errors
 from mcp_servers.k8s.describe_node import describe_node
 from mcp_servers.k8s.describe_pod import describe_pod
@@ -19,7 +20,9 @@ from mcp_servers.k8s.get_nodes import get_nodes
 from mcp_servers.k8s.get_pods import get_pods
 from mcp_servers.k8s.get_services import get_services
 
-mcp = MCPServer("k8s")
+# Every request needs Authorization: Bearer $K8S_MCP_TOKEN; without it the server answers 401.
+mcp = MCPServer("k8s", token_verifier=StaticTokenVerifier(env_var="K8S_MCP_TOKEN", client_id="k8s-mcp-client"),
+                auth=auth_settings())
 
 for function in (get_pods, get_events, describe_pod, get_logs, get_services, get_endpoints, get_network_policies,
                  get_nodes, describe_node):

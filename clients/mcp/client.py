@@ -11,6 +11,8 @@ import asyncio
 import os
 
 from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared._httpx_utils import create_mcp_http_client
 from mcp.types import Tool as McpTool
 
 # Where the k8s tool server is. Override with K8S_MCP_URL="http://host:port/mcp".
@@ -27,12 +29,27 @@ def remediation_mcp_tools_server_url() -> str:
     return os.environ.get("REMEDIATION_MCP_URL", REMEDIATION_DEFAULT_URL)
 
 
+def token_for(url: str) -> str:
+    """The bearer token for this server, from .env. Each MCP server has its own."""
+    env_var = "REMEDIATION_MCP_TOKEN" if url == remediation_mcp_tools_server_url() else "K8S_MCP_TOKEN"
+    token = os.environ.get(env_var)
+    if not token:
+        raise RuntimeError(f"{env_var} is not set")
+    return token
+
+
+def http_client(url: str):
+    """An HTTP client that sends Authorization: Bearer <token> on every request to this server.
+    We pass it to the MCP transport, which leaves closing it to us (hence the async with)."""
+    return create_mcp_http_client(headers={"Authorization": f"Bearer {token_for(url=url)}"})
+
+
 def list_tools(url: str) -> list[McpTool]:
     """tools/list: every tool the server offers, with name, description and input_schema.
     (Paging via next_cursor is ignored: a server with a handful of tools sends them in one page.)"""
 
     async def run() -> list[McpTool]:
-        async with Client(url) as client:
+        async with http_client(url=url) as http, Client(streamable_http_client(url, http_client=http)) as client:
             result = await client.list_tools()
             return result.tools
 
@@ -44,7 +61,9 @@ def call_tool(url: str, name: str, arguments: dict) -> str:
     reports it to Claude as a failed tool call, the same as a local tool that raises."""
 
     async def run() -> str:
-        async with Client(url, read_timeout_seconds=CALL_TIMEOUT_SECONDS) as client:
+        async with (http_client(url=url) as http,
+                    Client(streamable_http_client(url, http_client=http),
+                           read_timeout_seconds=CALL_TIMEOUT_SECONDS) as client):
             result = await client.call_tool(name, arguments)
             text = "\n".join(part.text for part in result.content if part.type == "text")
             if result.is_error:

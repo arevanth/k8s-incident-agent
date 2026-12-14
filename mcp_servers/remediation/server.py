@@ -10,11 +10,15 @@ URL: http://127.0.0.1:9202/mcp
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
+from mcp_servers.common.auth import StaticTokenVerifier, auth_settings
 from mcp_servers.common.errors import report_errors
 from mcp_servers.remediation.rollout_restart import rollout_restart
 from mcp_servers.remediation.rollout_undo import rollout_undo
 
-mcp = MCPServer("remediation")
+# Every request needs Authorization: Bearer $REMEDIATION_MCP_TOKEN; without it the server answers 401.
+mcp = MCPServer("remediation",
+                token_verifier=StaticTokenVerifier(env_var="REMEDIATION_MCP_TOKEN", client_id="remediation-mcp-client"),
+                auth=auth_settings())
 
 for function in (rollout_restart, rollout_undo):
     mcp.add_tool(report_errors(function),

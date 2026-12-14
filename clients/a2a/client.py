@@ -47,7 +47,9 @@ def discover() -> list[RemoteAgent]:
 def call(agent: RemoteAgent, method: str, params: dict) -> dict:
     """One JSON-RPC call to a specialist. Returns the result, or raises with the specialist's error."""
     request = {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": method, "params": params}
-    reply = httpx.post(agent.url, json=request, timeout=REQUEST_TIMEOUT_SECONDS).raise_for_status().json()
+    headers = {"Authorization": f"Bearer {os.environ['A2A_TOKEN']}"}  # the specialists answer 401 without it
+    reply = httpx.post(agent.url, json=request, headers=headers,
+                       timeout=REQUEST_TIMEOUT_SECONDS).raise_for_status().json()
     if "error" in reply:
         raise RuntimeError(f"{agent.name} returned error {reply['error']['code']}: {reply['error']['message']}")
     return reply["result"]

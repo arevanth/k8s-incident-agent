@@ -2,12 +2,14 @@
 
 Two endpoints:
   GET  /.well-known/agent-card.json   the Agent Card
-  POST /                              JSON-RPC, methods:
+  POST /                              JSON-RPC (needs Authorization: Bearer $A2A_TOKEN), methods:
                                         SendMessage  a question in -> a Task. With returnImmediately the
                                                      Task comes back at once and the agent runs in the
                                                      background; otherwise it comes back finished.
                                         GetTask      look up a Task by id (how callers poll)
 """
+import hmac
+import os
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
 
@@ -48,7 +50,15 @@ def rpc_error(request_id, code: int, message: str) -> JSONResponse:
     return JSONResponse({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
 
 
+def is_authorized(request: Request, token: str) -> bool:
+    """Is the caller's Authorization header Bearer <token>? compare_digest so timing doesn't leak it."""
+    return hmac.compare_digest(request.headers.get("authorization", "").encode(), f"Bearer {token}".encode())
+
+
 def create_app(name: str, config: AgentConfig, port: int, host: str = "127.0.0.1") -> FastAPI:
+    token = os.environ.get("A2A_TOKEN")
+    if not token:
+        raise RuntimeError("A2A_TOKEN is not set: refusing to start without auth")
     app = FastAPI(title=f"{name}-specialist")
     card = build_agent_card(name=name, config=config, url=f"http://{host}:{port}/")
     tasks = TaskRepository(engine=create_db_engine(agent_name=name))
@@ -57,12 +67,16 @@ def create_app(name: str, config: AgentConfig, port: int, host: str = "127.0.0.1
         print(f"⚠️ {name}: marked {failed} unfinished task(s) from before the restart as failed", flush=True)
     workers = ThreadPoolExecutor(max_workers=MAX_PARALLEL_TASKS, thread_name_prefix=f"{name}-task")
 
+    # Public, as A2A intends: callers read the card to discover the agent before they authenticate.
     @app.get("/.well-known/agent-card.json")
     def agent_card() -> dict:
         return card.to_json()
 
     @app.post("/")
     async def json_rpc(request: Request) -> JSONResponse:
+        if not is_authorized(request=request, token=token):
+            return JSONResponse({"detail": "missing or invalid bearer token"}, status_code=401,
+                                headers={"WWW-Authenticate": "Bearer"})
         # Read the envelope by hand (not as a typed parameter) so that bad input gets a JSON-RPC
         # error in the body, as the spec requires, instead of FastAPI's HTTP 422.
         try:
